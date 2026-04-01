@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GLS In-App Feedback — Lo-Fi Prototype v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   GLS Native In-App Feedback — Lo-Fi Prototype v2
+   Vertical: Hunt  |  Platform: iOS (375×812)
+   Flow: Tracker Card → Stop Sharing → Feedback Survey
+         Tracker Card → Stop Recording → Feedback Survey
+   ============================================================ */
+
+:root {
+  --lofi-bg-primary: #FFFFFF;
+  --lofi-bg-secondary: #F5F5F5;
+  --lofi-bg-scrim: rgba(0,0,0,0.38);
+  --lofi-surface-primary: #FFFFFF;
+  --lofi-surface-secondary: #F0F0F0;
+  --lofi-surface-inset: #E8E8E8;
+  --lofi-text-primary: #333333;
+  --lofi-text-secondary: #888888;
+  --lofi-text-placeholder: #BBBBBB;
+  --lofi-text-reverse: #FFFFFF;
+  --lofi-icon-primary: #555555;
+  --lofi-icon-secondary: #999999;
+  --lofi-stroke: #D0D0D0;
+  --lofi-divider: #E5E5E5;
+  --lofi-accent: #666666;
+  --lofi-accent-light: #EEEEEE;
+  --lofi-btn-primary-bg: #444444;
+  --lofi-btn-destructive-bg: #888888;
+  --lofi-tag-bg: #F0F0F0;
+  --lofi-tag-text: #555555;
+}
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Roboto', -apple-system, sans-serif;
+  background: #C8C8C8;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 16px 64px;
+}
+
+/* ── Tab bar ─────────────────────────────────────────── */
+.artifact-tabs {
+  display: flex;
+  width: 375px;
+  border-radius: 8px 8px 0 0;
+  overflow: hidden;
+  border: 1px solid var(--lofi-stroke);
+  border-bottom: none;
+  background: #E8E8E8;
+}
+.artifact-tab {
+  flex: 1;
+  height: 36px;
+  font-family: 'Roboto', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: #888;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.artifact-tab.active { color: #333; border-bottom-color: #444; background: #F5F5F5; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ── Device frame ──────────────────────────────────────── */
+.device-frame {
+  width: 375px;
+  height: 812px;
+  background: #EAEAEA;
+  border-radius: 44px;
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 28px 72px rgba(0,0,0,0.32), 0 4px 16px rgba(0,0,0,0.14);
+  border: 8px solid #222;
+}
+
+/* ── Screens ───────────────────────────────────────────── */
+.screen {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+.screen.active { display: block; }
+
+/* ── Map backgrounds ───────────────────────────────────────────── */
+.map-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.map-tracking {
+  background:
+    linear-gradient(140deg,
+      transparent 0%, transparent 28%,
+      rgba(100,100,100,0.28) 28%, rgba(100,100,100,0.28) 28.5%,
+      transparent 28.5%, transparent 52%,
+      rgba(90,90,90,0.22) 52%, rgba(90,90,90,0.22) 52.5%,
+      transparent 52.5%, transparent 72%,
+      rgba(110,110,110,0.18) 72%, rgba(110,110,110,0.18) 72.5%,
+      transparent 72.5%),
+    repeating-linear-gradient(175deg,
+      transparent 0, transparent 18px,
+      rgba(160,160,160,0.1) 18px, rgba(160,160,160,0.1) 19px),
+    linear-gradient(160deg, #EAEAEA 0%, #E2E2E2 30%, #ECECEC 55%, #DFDFDF 75%, #E7E7E7 100%);
+}
+.map-topo {
+  background:
+    repeating-linear-gradient(175deg, transparent 0, transparent 18px, rgba(160,160,160,0.18) 18px, rgba(160,160,160,0.18) 19px),
+    repeating-linear-gradient(162deg, transparent 0, transparent 26px, rgba(160,160,160,0.12) 26px, rgba(160,160,160,0.12) 27px),
+    linear-gradient(160deg, #EAEAEA 0%, #E2E2E2 25%, #ECECEC 45%, #DFDFDF 65%, #E7E7E7 100%);
+}
+
+/* ── Status bar ────────────────────────────────────────── */
+.status-bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 44px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px 0;
+}
+.status-time { font-size: 15px; font-weight: 600; color: var(--lofi-text-primary); }
+.status-right { display: flex; align-items: center; gap: 6px; }
+
+/* ── Map FABs ──────────────────────────────────────────── */
+.map-fabs {
+  position: absolute;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.map-fab {
+  width: 40px;
+  height: 40px;
+  background: var(--lofi-surface-primary);
+  border: 1px solid var(--lofi-stroke);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+.map-fab svg { width: 20px; height: 20px; fill: var(--lofi-icon-secondary); }
+
+/* ── Nav bar ───────────────────────────────────────────── */
+.nav-bar {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 83px;
+  background: #222120;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  padding-top: 8px;
+}
+.nav-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding-top: 2px;
+  cursor: pointer;
+}
+.nav-tab svg { width: 24px; height: 24px; fill: #6E6E6E; }
+.nav-tab.active svg { fill: #B8B8B8; }
+.nav-label { font-size: 10px; color: #6E6E6E; font-weight: 400; text-align: center; line-height: 1.2; }
+.nav-tab.active .nav-label { color: #B8B8B8; }
+.home-ind {
+  position: absolute;
+  bottom: 8px; left: 50%;
+  transform: translateX(-50%);
+  width: 134px; height: 5px;
+  background: rgba(255,255,255,0.25);
+  border-radius: 9999px;
+  z-index: 11;
+}
+
+/* ── Bottom sheet ──────────────────────────────────────── */
+.bottom-sheet {
+  position: absolute;
+  bottom: 83px; left: 0; right: 0;
+  background: var(--lofi-surface-primary);
+  border-radius: 16px 16px 0 0;
+  border-top: 1px solid var(--lofi-stroke);
+  z-index: 8;
+  padding: 8px 0 0;
+}
+.sheet-handle {
+  width: 36px; height: 4px;
+  background: var(--lofi-stroke);
+  border-radius: 9999px;
+  margin: 0 auto 12px;
+}
+.sheet-content { padding: 0 16px 16px; }
+
+/* ── Recording card ────────────────────────────────────────── */
+.rec-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.rec-status { display: flex; align-items: center; gap: 7px; }
+.rec-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--lofi-text-secondary);
+}
+.rec-label-text { font-size: 13px; font-weight: 500; color: var(--lofi-text-secondary); }
+.rec-time { font-size: 15px; font-weight: 700; color: var(--lofi-text-primary); font-variant-numeric: tabular-nums; }
+
+/* Stat tiles */
+.stat-tiles {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.stat-tile {
+  flex: 1;
+  background: var(--lofi-bg-secondary);
+  border-radius: 8px;
+  padding: 8px;
+  text-align: center;
+}
+.stat-label { font-size: 11px; color: var(--lofi-text-secondary); font-weight: 500; text-transform: uppercase; }
+.stat-value { font-size: 18px; font-weight: 700; color: var(--lofi-text-primary); font-variant-numeric: tabular-nums; }
+
+/* Buttons */
+btn-group {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.btn {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px; font-weight: 600;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.btn-primary { background: var(--lofi-btn-primary-bg); color: var(--lofi-text-reverse); }
+.btn-secondary { background: var(--lofi-surface-secondary); color: var(--lofi-text-primary); border: 1px solid var(--lofi-stroke); }
+.btn-destructive { background: var(--lofi-btn-destructive-bg); color: var(--lofi-text-reverse); }
+
+/* ── Modal ─────────────────────────────────────────────── */
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--lofi-bg-scrim);
+  z-index: 9;
+  display: none;
+}
+.modal-backdrop.active { display: block; }
+
+.modal {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  background: var(--lofi-surface-primary);
+  border-radius: 20px 20px 0 0;
+  z-index: 10;
+  padding: 20px 16px 24px;
+  max-height: 80vh;
+  overflow-y: auto;
+  display: none;
+}
+.modal.active { display: block; }
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.modal-title { font-size: 18px; font-weight: 600; color: var(--lofi-text-primary); }
+.modal-close {
+  width: 24px; height: 24px;
+  background: var(--lofi-bg-secondary);
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lofi-text-secondary);
+}
+
+/* Form fields */
+.form-group {
+  margin-bottom: 12px;
+}
+.form-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lofi-text-primary);
+  margin-bottom: 6px;
+}
+.form-input,
+.form-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--lofi-stroke);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--lofi-text-primary);
+  background: var(--lofi-bg-primary);
+}
+.form-input::placeholder,
+.form-textarea::placeholder {
+  color: var(--lofi-text-placeholder);
+}
+.form-textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+/* Rating scale */
+.rating-group {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.rating-option {
+  flex: 1;
+  padding: 8px 4px;
+  border: 1px solid var(--lofi-stroke);
+  border-radius: 6px;
+  background: var(--lofi-bg-primary);
+  font-size: 12px; font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+  color: var(--lofi-text-secondary);
+}
+.rating-option.selected {
+  background: var(--lofi-accent);
+  color: var(--lofi-text-reverse);
+  border-color: var(--lofi-accent);
+}
+
+/* Tags/chips */
+.tag {
+  display: inline-block;
+  background: var(--lofi-tag-bg);
+  color: var(--lofi-tag-text);
+  padding: 6px 10px;
+  border-radius: 16px;
+  font-size: 12px; font-weight: 500;
+  margin: 4px 4px 4px 0;
+}
+
+/* ── Info banner ───────────────────────────────────────── */
+.info-banner {
+  background: var(--lofi-bg-secondary);
+  border-left: 3px solid var(--lofi-accent);
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--lofi-text-secondary);
+  margin-bottom: 12px;
+}
+
+/* ── Dividers ──────────────────────────────────────────────────── */
+.divider { height: 1px; background: var(--lofi-divider); margin: 12px 0; }
+
+/* Text utilities */
+.text-muted { color: var(--lofi-text-secondary); font-size: 13px; }
+.text-caption { color: var(--lofi-text-placeholder); font-size: 12px; }
+.mt-8 { margin-top: 8px; }
+.mb-8 { margin-bottom: 8px; }
+.mt-12 { margin-top: 12px; }
+.mb-12 { margin-bottom: 12px; }
+.mt-16 { margin-top: 16px; }
+.mb-16 { margin-bottom: 16px; }
+
+</style>
+</head>
+<body>
+
+<div class="artifact-tabs">
+  <button class="artifact-tab active" data-tab="tab-prototype">Prototype</button>
+  <button class="artifact-tab" data-tab="tab-annotations">Annotations</button>
+</div>
+
+<div class="tab-content active" id="tab-prototype">
+  <div class="device-frame">
+    <!-- Map background -->
+    <div class="map-bg map-tracking"></div>
+
+    <!-- Status bar -->
+    <div class="status-bar">
+      <div class="status-time">9:41</div>
+      <div class="status-right">
+        <span style="font-size: 12px; color: var(--lofi-text-secondary);">Signal</span>
+      </div>
+    </div>
+
+    <!-- Map FABs -->
+    <div class="map-fabs">
+      <div class="map-fab">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4zm0 9c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4z"/></svg>
+      </div>
+      <div class="map-fab">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7c0 0.55-0.45 1-1 1H4c-0.55 0-1-0.45-1-1v10c0 0.55 0.45 1 1 1h12c0.55 0 1-0.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
+      </div>
+    </div>
+
+    <!-- Nav bar -->
+    <div class="nav-bar">
+      <div class="nav-tab active">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        <div class="nav-label">Map</div>
+      </div>
+      <div class="nav-tab">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h2v8H3zm4-8h2v16H7zm4-2h2v18h-2zm4 4h2v14h-2zm4-2h2v16h-2z"/></svg>
+        <div class="nav-label">Insights</div>
+      </div>
+      <div class="nav-tab">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+        <div class="nav-label">Menu</div>
+      </div>
+    </div>
+    <div class="home-ind"></div>
+
+    <!-- Bottom sheet with tracker card -->
+    <div class="bottom-sheet" style="bottom: 83px; display: block;">
+      <div class="sheet-handle"></div>
+      <div class="sheet-content">
+        <!-- Tracker card (hunting/recording) -->
+        <div style="background: var(--lofi-bg-secondary); border-radius: 12px; padding: 12px; margin-bottom: 12px;">
+          <div class="rec-header">
+            <div class="rec-status">
+              <div class="rec-dot"></div>
+              <div class="rec-label-text">Hunt Active</div>
+            </div>
+            <div class="rec-time">12:34</div>
+          </div>
+
+          <div class="stat-tiles">
+            <div class="stat-tile">
+              <div class="stat-label">You</div>
+              <div class="stat-value">1</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Distance</div>
+              <div class="stat-value">2.3</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Elevation</div>
+              <div class="stat-value">680</div>
+            </div>
+          </div>
+
+          <btn-group>
+            <button class="btn btn-secondary" data-goto="screen-stop-sharing">Stop Sharing</button>
+            <button class="btn btn-primary" data-goto="screen-stop-recording">Stop Recording</button>
+          </btn-group>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen: Map home (default) -->
+    <div id="screen-map-home" class="screen active"></div>
+
+    <!-- Screen: Stop Sharing Modal -->
+    <div id="screen-stop-sharing" class="screen">
+      <div class="map-bg map-tracking"></div>
+      <div class="modal-backdrop active"></div>
+      <div class="modal active">
+        <div class="modal-header">
+          <div class="modal-title">Stop sharing your hunt?</div>
+          <button class="modal-close" data-goto="screen-map-home">X</button>
+        </div>
+        <p style="font-size: 13px; color: var(--lofi-text-secondary); margin-bottom: 16px;">
+          You'll stop sharing your location with the group.
+        </p>
+        <btn-group>
+          <button class="btn btn-secondary" data-goto="screen-map-home">Cancel</button>
+          <button class="btn btn-destructive" data-goto="screen-feedback-stop-sharing">Stop Sharing</button>
+        </btn-group>
+      </div>
+    </div>
+
+    <!-- Screen: Stop Recording Modal -->
+    <div id="screen-stop-recording" class="screen">
+      <div class="map-bg map-tracking"></div>
+      <div class="modal-backdrop active"></div>
+      <div class="modal active">
+        <div class="modal-header">
+          <div class="modal-title">Stop recording?</div>
+          <button class="modal-close" data-goto="screen-map-home">X</button>
+        </div>
+        <p style="font-size: 13px; color: var(--lofi-text-secondary); margin-bottom: 16px;">
+          This will end your hunt tracking.
+        </p>
+        <btn-group>
+          <button class="btn btn-secondary" data-goto="screen-map-home">Cancel</button>
+          <button class="btn btn-destructive" data-goto="screen-feedback-stop-recording">Stop Recording</button>
+        </btn-group>
+      </div>
+    </div>
+
+    <!-- Screen: Feedback (Stop Sharing flow) -->
+    <div id="screen-feedback-stop-sharing" class="screen">
+      <div class="map-bg map-tracking"></div>
+      <div class="modal-backdrop active"></div>
+      <div class="modal active">
+        <div class="modal-header">
+          <div class="modal-title">How are we doing?</div>
+          <button class="modal-close" data-goto="screen-map-home">X</button>
+        </div>
+        <p style="font-size: 13px; color: var(--lofi-text-secondary); margin-bottom: 16px;">
+          We'd love to know what you think about the sharing experience.
+        </p>
+
+        <div class="form-group">
+          <div class="form-label">How would you rate your experience?</div>
+          <div class="rating-group">
+            <div class="rating-option">Awful</div>
+            <div class="rating-option">Poor</div>
+            <div class="rating-option">OK</div>
+            <div class="rating-option">Good</div>
+            <div class="rating-option selected">Great</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">Anything else on your mind?</div>
+          <textarea class="form-textarea" placeholder="Tell us what you think..."></textarea>
+        </div>
+
+        <button class="btn btn-primary" style="width: 100%;" data-goto="screen-feedback-thanks">Send Feedback</button>
+      </div>
+    </div>
+
+    <!-- Screen: Feedback (Stop Recording flow) -->
+    <div id="screen-feedback-stop-recording" class="screen">
+      <div class="map-bg map-topo"></div>
+      <div class="modal-backdrop active"></div>
+      <div class="modal active">
+        <div class="modal-header">
+          <div class="modal-title">How was your hunt?</div>
+          <button class="modal-close" data-goto="screen-map-home">X</button>
+        </div>
+        <p style="font-size: 13px; color: var(--lofi-text-secondary); margin-bottom: 16px;">
+          Tell us about your experience so we can make Hunt better.
+        </p>
+
+        <div class="form-group">
+          <div class="form-label">What was the highlight of your hunt?</div>
+          <div style="display: flex; flex-wrap: wrap;">
+            <div class="tag">Great views</div>
+            <div class="tag">Good fitness</div>
+            <div class="tag">Easy navigation</div>
+            <div class="tag">Found spot</div>
+            <div class="tag">Good company</div>
+            <div class="tag">Other</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="form-label">Any issues?</div>
+          <div style="display: flex; flex-wrap: wrap;">
+            <div class="tag">App crash</div>
+            <div class="tag">GPS drift</div>
+            <div class="tag">Slow maps</div>
+            <div class="tag">Battery drain</div>
+            <div class="tag">Confusing nav</div>
+            <div class="tag">Other</div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" style="width: 100%;" data-goto="screen-feedback-thanks">Send Feedback</button>
+      </div>
+    </div>
+
+    <!-- Screen: Feedback Thanks -->
+    <div id="screen-feedback-thanks" class="screen">
+      <div class="map-bg map-tracking"></div>
+      <div class="modal-backdrop active"></div>
+      <div class="modal active" style="text-align: center;">
+        <div style="font-size: 32px; margin-bottom: 12px;">Thank you</div>
+        <p style="font-size: 13px; color: var(--lofi-text-secondary); margin-bottom: 20px;">
+          Your feedback helps us improve the Hunt experience.
+        </p>
+        <button class="btn btn-primary" style="width: 100%;" data-goto="screen-map-home">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tab-content" id="tab-annotations">
+  <div class="device-frame">
+    <div class="map-bg map-tracking"></div>
+    <div class="status-bar" style="color: #999;">
+      <div class="status-time" style="color: #999;">Annotations</div>
+    </div>
+    <div class="nav-bar"></div>
+    <div class="home-ind"></div>
+    <div class="modal-backdrop active" style="background: rgba(200, 200, 200, 0.5);"></div>
+    <div class="modal active" style="width: 90%; margin: 60px auto 0; border-radius: 12px; padding: 16px;">
+      <h2 style="font-size: 16px; font-weight: 600; margin-bottom: 12px; color: var(--lofi-text-primary);">Key Feedback Points</h2>
+      <div style="font-size: 13px; color: var(--lofi-text-secondary); line-height: 1.6;">
+        <p style="margin-bottom: 12px;">
+          <strong>Primary Goal:</strong> Understand user satisfaction with GLS (Group Location Sharing) by capturing feedback when sharing stops.
+        </p>
+        <p style="margin-bottom: 12px;">
+          <strong>Two Flows:</strong>
+          <br>1. Stop Sharing (GLS) - Asks about the sharing experience
+          <br>2. Stop Recording (Hunt) - Asks about the tracking/recording experience
+        </p>
+        <p style="margin-bottom: 12px;">
+          <strong>Interaction Points:</strong>
+          <br>- Tap "Stop Sharing" or "Stop Recording" from tracker card
+          <br>- Confirm action in modal
+          <br>- Complete survey
+          <br>- See thank you screen
+        </p>
+        <p style="margin-bottom: 12px;">
+          <strong>Design Notes:</strong>
+          <br>- Survey appears immediately after confirmation
+          <br>- Lightweight: 1-2 questions max
+          <br>- Quick to complete: ~30 seconds
+          <br>- Native iOS patterns for familiarity
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Tab switching
+var tabs = document.querySelectorAll('[data-tab]');
+tabs.forEach(function(tab) {
+  tab.addEventListener('click', function() {
+    var tabId = this.getAttribute('data-tab');
+    document.querySelectorAll('.artifact-tab').forEach(function(t) { t.classList.remove('active'); });
+    document.querySelectorAll('.tab-content').forEach(function(t) { t.classList.remove('active'); });
+    this.classList.add('active');
+    document.getElementById(tabId).classList.add('active');
+  });
+});
+
+// Initialize tab visibility
+document.querySelectorAll('.tab-content').forEach(function(t) { t.style.display = 'none'; });
+document.getElementById('tab-prototype').style.display = 'block';
+
+function goToScreen(id) {
+  document.querySelectorAll('.screen').forEach(function(s) { s.classList.remove('active'); });
+  var t = document.getElementById(id);
+  if (t) t.classList.add('active');
+}
+
+document.addEventListener('click', function(e) {
+  var el = e.target.closest('[data-goto]');
+  if (el) goToScreen(el.getAttribute('data-goto'));
+});
+</script>
+
+</body>
+</html>
